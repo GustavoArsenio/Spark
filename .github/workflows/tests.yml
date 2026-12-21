@@ -32,5 +32,37 @@ jobs:
       - name: Run unit tests
         run: python -m unittest tests.test_college_classifier -v
 
-      - name: Run integration tests (skipped without PySpark)
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYSPARK_SUBMIT_ARGS: "--master local[2] --conf spark.sql.shuffle.partitions=2 --conf spark.ui.enabled=false --conf spark.driver.bindAddress=127.0.0.1 pyspark-shell"
+      SPARK_LOCAL_IP: "127.0.0.1"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify Java version
+        run: java --version
+
+      - name: Install PySpark (pinned)
+        run: python -m pip install --disable-pip-version-check pyspark==3.5.9
+
+      - name: Run integration tests (PySpark installed, must not skip)
+        env:
+          SPARK_CI_REQUIRE_PYSPARK: '1'
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-pycache
         run: python -m unittest tests.test_college_classifier_integration -v

@@ -8,7 +8,7 @@ Repositório de portfólio com exemplos didáticos de Apache Spark (PySpark) e u
 college_classifier.py                 # Módulo principal: classificação Private vs Not Private com PySpark ML
 tests/
   test_college_classifier.py          # Testes unitários (stdlib apenas, sem PySpark)
-  test_college_classifier_integration.py  # Teste de integração (pula se PySpark ausente)
+  test_college_classifier_integration.py  # Teste de integração (pula se PySpark ausente e sem SPARK_CI_REQUIRE_PYSPARK=1)
 .github/workflows/tests.yml           # Workflow GitHub Actions: testes em push/pull_request
 Fisrt Streaming                       # Script Python Spark Streaming (NetworkWordCount)
 teste                                 # Script Python Titanic com LogisticRegression (requer titanic.csv)
@@ -29,19 +29,19 @@ tree_test                             # Log de sessão REPL com DecisionTree/GBT
 Workflow recém-adicionado, com as seguintes características exatas:
 
 - **Gatilhos:** `push` e `pull_request`.
-- **Job:** único job `test` em `ubuntu-latest`, com matriz de Python `['3.10', '3.12']`.
 - **Permissões:** `contents: read` (mínimas).
-- **Passos, na ordem:**
-  1. Checkout via `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1), com `persist-credentials: false`.
-  2. Setup do Python da matriz via `actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (v7.1.0).
-  3. `py_compile` de sintaxe em `college_classifier.py`, `tests/test_college_classifier.py` e `tests/test_college_classifier_integration.py`, com `PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-pycache` (cache de compilação em `$RUNNER_TEMP`, sem criar `__pycache__` no repositório).
-  4. Testes unitários: `python -m unittest tests.test_college_classifier -v`.
-  5. Teste de integração: `python -m unittest tests.test_college_classifier_integration -v`.
+- **Job 1 — `test` (unitários):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, e execução dos testes unitários (`python -m unittest tests.test_college_classifier -v`).
+- **Job 2 — `integration`:** runner `ubuntu-latest`, timeout de 20 minutos, Python 3.10, Java 17 (Temurin) via `actions/setup-java` (SHA-pinned v6.3.0). Instala `pyspark==3.5.9`. Define `SPARK_CI_REQUIRE_PYSPARK=1` e configura Spark com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`. Executa `python -m unittest tests.test_college_classifier_integration -v`.
 
-**Ações fixadas por SHA:** as duas ações externas são referenciadas por commit SHA (não por tag mutável). Manter essa prática ao adicionar novas ações.
+**Ações fixadas por SHA:** as três ações externas são referenciadas por commit SHA (não por tag mutável):
+- `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1)
+- `actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (v7.1.0)
+- `actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880` (v6.3.0)
+
+Manter essa prática ao adicionar novas ações.
 
 **Limitações do CI (não alegar mais do que isso):**
-- O runner **não instala PySpark**, portanto o teste de integração é **pulado** (`@unittest.skipUnless`). Um skip não é um teste de integração verde/executado — não descrever esse passo como "integração passou".
+- O job de integração instala PySpark e usa `SPARK_CI_REQUIRE_PYSPARK=1`, portanto o teste de integração **deve executar** (não pode pular). Se PySpark falhar na instalação ou o teste falhar, o job inteiro falha.
 - A execução remota do workflow **ainda não foi confirmada**. Não afirmar que o CI está verde sem verificar as execuções reais no GitHub Actions.
 - O CI cobre apenas `college_classifier.py` e os arquivos em `tests/`. Os scripts/logs legados (arquivos sem extensão) **não são cobertos** pelo workflow; não inventar cobertura desses arquivos.
 
@@ -51,13 +51,24 @@ Workflow recém-adicionado, com as seguintes características exatas:
 ```bash
 python3 -m unittest tests.test_college_classifier -v
 ```
-Estes testes exercitam apenas as funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`) e o parser de argumentos. **Não requerem PySpark instalado.** São os mesmos executados no passo 4 do CI.
+Estes testes exercitam apenas as funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`) e o parser de argumentos. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
 
 ### Teste de integração (requer PySpark)
 ```bash
 python3 -m unittest tests.test_college_classifier_integration -v
 ```
-**Limitação explícita:** Este teste é automaticamente pulado (`@unittest.skipUnless`) se `pyspark` não estiver instalado no ambiente. Ele exercita o caminho real de treino/avaliação com um CSV sintético temporário gerado pela stdlib. No CI, como PySpark não é instalado, este teste é pulado (skip ≠ verde).
+**Comportamento local:** se `pyspark` não estiver instalado, o teste é automaticamente pulado (`@unittest.skipUnless`). Ele exercita o caminho real de treino/avaliação com um CSV sintético temporário gerado pela stdlib.
+
+**Modo obrigatório (como no CI):** quando a variável de ambiente `SPARK_CI_REQUIRE_PYSPARK=1` está definida e PySpark não está instalado, o teste **falha explicitamente** em vez de pular:
+```bash
+SPARK_CI_REQUIRE_PYSPARK=1 python3 -m unittest tests.test_college_classifier_integration -v
+```
+
+**Instalação opcional para execução local com PySpark (não executada automaticamente):**
+```bash
+pip install pyspark==3.5.9
+```
+A configuração adotada para o CI usa Java 17; consulte a compatibilidade oficial antes de escolher outra versão local.
 
 ### Execução do módulo principal (requer PySpark + dataset)
 ```bash
@@ -73,8 +84,8 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Dependências do ambiente
 
-- **PySpark:** Não está instalado no ambiente padrão deste repositório (nem no runner do CI). Os testes de integração e a execução do módulo principal dependem dele. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
-- **Python:** Versão 3.6+ (os logs de sessão usam Python 3.6.8; o ambiente atual tem Python 3.10.20). O CI usa matriz Python 3.10 e 3.12.
+- **PySpark:** Não está instalado no ambiente local deste repositório. O job de integração do CI instala `pyspark==3.5.9` (compatível com Python 3.8+ e Java 8/11/17). Os testes de integração e a execução do módulo principal dependem dele. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
+- **Python:** O workflow está configurado para testar Python 3.10 e 3.12 nos testes unitários e Python 3.10 no job de integração. A execução remota ainda não foi confirmada; não inferir uma versão mínima suportada a partir dos logs históricos.
 - **Datasets:** Nenhum dataset está versionado. Os exemplos referenciam:
   - `College.csv` (dataset clássico UCI para classificação)
   - `titanic.csv` (dataset Titanic)
@@ -88,7 +99,7 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
    - Não commitar datasets reais no repositório sem revisão de privacidade.
    - Tratar qualquer CSV com dados de indivíduos como potencialmente sensível.
 
-2. **Preservar alterações existentes:** O repositório tem histórico git limpo (`master` branch, 1 commit à frente de `origin/master`). Não fazer force-push, não reescrever histórico sem necessidade explícita.
+2. **Preservar alterações existentes:** Verificar o estado do branch com `git status` antes de qualquer operação git. Não fazer force-push, não reescrever histórico sem necessidade explícita.
 
 3. **Não fazer alegações sem evidência:** Ao documentar ou modificar código, verificar que as afirmações são verdadeiras (ex.: não afirmar que um teste passa sem executá-lo; não assumir que PySpark está instalado sem verificar; não afirmar que o CI está verde sem verificação remota).
 
@@ -102,8 +113,8 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI recém-adicionado, execução remota não confirmada:** existe `.github/workflows/tests.yml` (push/pull_request; matriz Python 3.10/3.12; py_compile com cache em `$RUNNER_TEMP`; testes unitários e de integração com skip sem PySpark), mas ainda não há confirmação de execução remota bem-sucedida. Não alegar CI verde.
-- **Sem gerenciamento de dependências:** Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. A instalação de PySpark é manual. O runner do CI também não instala PySpark (por isso o skip da integração).
+- **CI recém-adicionado, execução remota não confirmada:** existe `.github/workflows/tests.yml` (push/pull_request; dois jobs: unitário com matriz Python 3.10/3.12 e integração com Python 3.10 + Java 17 + PySpark 3.5.9), mas ainda não há confirmação de execução remota bem-sucedida. Não alegar CI verde.
+- **Sem gerenciamento de dependências:** Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. A instalação de PySpark é manual no ambiente local. O job de integração do CI instala PySpark explicitamente com versão fixada (`pyspark==3.5.9`).
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.
 
@@ -112,4 +123,4 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 1. Adicionar `requirements.txt` com versão mínima do PySpark (se o ambiente for padronizado).
 2. Considerar migrar logs de sessão (`clustering_exemple`, etc.) para notebooks `.ipynb` ou documentação Markdown.
 3. Confirmar a primeira execução remota do workflow `.github/workflows/tests.yml` no GitHub Actions e, só então, documentar o status real do CI.
-4. Se PySpark for adicionado ao ambiente (local ou runner), verificar que os testes de integração passam antes de commitar.
+4. Se PySpark for adicionado ao ambiente local, verificar que os testes de integração passam antes de commitar.

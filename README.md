@@ -50,29 +50,46 @@ python3 -m unittest tests.test_college_classifier -v
 
 ### Teste de integração (requer PySpark)
 
-Exercita o caminho real de treino/avaliação com um CSV sintético gerado pela stdlib. **É automaticamente pulado se PySpark não estiver instalado** (`@unittest.skipUnless`). Este teste ainda não foi executado no ambiente desta tarefa, pois PySpark não está disponível.
+Exercita o caminho real de treino/avaliação com um CSV sintético gerado pela stdlib. **É automaticamente pulado se PySpark não estiver instalado** (`@unittest.skipUnless`). Este teste ainda não foi executado com PySpark no ambiente local, pois PySpark não está disponível.
 
 ```bash
 python3 -m unittest tests.test_college_classifier_integration -v
 ```
 
+**Modo obrigatório (CI):** quando a variável de ambiente `SPARK_CI_REQUIRE_PYSPARK=1` está definida e o PySpark não está instalado, o teste **falha explicitamente** em vez de pular. Esse é o comportamento do job de integração no CI:
+
+```bash
+SPARK_CI_REQUIRE_PYSPARK=1 python3 -m unittest tests.test_college_classifier_integration -v
+```
+
 ## CI (GitHub Actions)
 
-O repositório possui um workflow em `.github/workflows/tests.yml` com as seguintes características:
+O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs:
 
-- **Gatilhos:** `push` e `pull_request`.
-- **Matriz de Python:** 3.10 e 3.12, executados em `ubuntu-latest`.
+### Job `test` — Testes unitários
+
+- **Runner:** `ubuntu-latest`.
+- **Matriz de Python:** 3.10 e 3.12.
 - **Passos:**
   1. Checkout do código (`actions/checkout`, fixado por SHA).
   2. Configuração do Python da matriz (`actions/setup-python`, fixado por SHA).
-  3. Verificação de sintaxe com `py_compile` nos três arquivos Python (`college_classifier.py` e os dois testes), usando `PYTHONPYCACHEPREFIX=$RUNNER_TEMP/spark-pycache` para não criar `__pycache__` no repositório.
+  3. Verificação de sintaxe com `py_compile` nos três arquivos Python, usando `PYTHONPYCACHEPREFIX=$RUNNER_TEMP/spark-pycache`.
   4. Testes unitários: `python -m unittest tests.test_college_classifier -v`.
-  5. Teste de integração: `python -m unittest tests.test_college_classifier_integration -v`.
+
+### Job `integration` — Teste de integração com PySpark
+
+- **Runner:** `ubuntu-latest`, timeout de 20 minutos.
+- **Python:** 3.10.
+- **Java:** 17 (Temurin) via `actions/setup-java`, fixado por SHA.
+- **PySpark:** instalado com versão fixada (`pyspark==3.5.9`).
+- **Compatibilidade:** PySpark 3.5.9 suporta Python 3.8+ e Java 8/11/17 ([documentação oficial](https://spark.apache.org/docs/3.5.9/api/python/getting_started/install.html)).
+- **Recursos limitados:** Spark executa com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`.
+- **Modo obrigatório:** a variável `SPARK_CI_REQUIRE_PYSPARK=1` garante que o teste falhe se PySpark não estiver instalado (sem skip).
+- **Passos:** checkout, setup-python, setup-java, verificação de versão Java, instalação do PySpark, execução do teste de integração.
 
 **Observações importantes:**
 
-- **Ações fixadas por SHA:** todas as ações externas (`actions/checkout`, `actions/setup-python`) são referenciadas por commit SHA, não por tag mutável, com permissões mínimas (`contents: read`).
-- **PySpark não é instalado no runner:** como o ambiente do workflow não instala PySpark, o teste de integração será **pulado** (skip) — um skip não equivale a um teste de integração verde/executado. O que esse passo garante é apenas que o módulo e os testes compilam e que os testes unitários passam.
+- **Ações fixadas por SHA:** todas as ações externas (`actions/checkout`, `actions/setup-python`, `actions/setup-java`) são referenciadas por commit SHA, não por tag mutável, com permissões mínimas (`contents: read`).
 - **Execução remota ainda não confirmada:** o workflow foi recém-adicionado; não há confirmação de que ele já foi executado com sucesso remotamente. Não fazer alegações de build verde sem verificar as execuções reais no GitHub Actions.
 
 ## Execução do Módulo Principal
@@ -89,7 +106,15 @@ python3 college_classifier.py --csv College.csv
 
 ## Dependências
 
-Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. As dependências não são gerenciadas por manifest. A instalação de PySpark é manual e a versão compatível não está especificada neste repositório — consulte a documentação oficial do Apache Spark para determinar a versão adequada ao seu ambiente Python.
+Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. O workflow de integração fixa PySpark em `3.5.9`; a instalação local também pode usar essa versão com Java 17, como no exemplo abaixo. Consulte a documentação oficial do Apache Spark antes de escolher outra combinação de versões.
+
+Para instalar PySpark localmente (não executado automaticamente):
+
+```bash
+pip install pyspark==3.5.9
+```
+
+A configuração adotada para o CI usa Java 17; consulte a compatibilidade oficial antes de escolher outra versão local.
 
 ## Segurança e Privacidade
 
@@ -100,6 +125,6 @@ Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. As dependências nã
 ## Limitações Conhecidas
 
 - **Scripts/logs legados:** os arquivos sem extensão (`Fisrt Streaming`, `teste`, etc.) são artefatos históricos sem shebang ou permissão de execução garantida. Não são módulos importáveis. O workflow de CI não cobre esses arquivos (apenas `college_classifier.py` e os testes em `tests/`).
-- **PySpark ausente no ambiente atual:** os testes de integração e a execução do módulo principal não podem ser verificados neste ambiente. O mesmo vale para o runner do CI, onde o teste de integração é pulado por ausência de PySpark.
+- **PySpark ausente no ambiente local:** PySpark e Java não estão instalados no ambiente padrão deste repositório. Os testes de integração e a execução do módulo principal não podem ser verificados localmente sem instalação manual.
 - **CI recém-adicionado:** existe o workflow `.github/workflows/tests.yml` (descrito na seção "CI"), mas sua execução remota ainda não foi confirmada. Não há alegações de builds verdes sem verificação real.
 - **Validação limitada:** a validação neste repositório restringe-se à documentação e aos testes Python locais/CI. Não há alegações de builds ou integração contínua verdes além do que foi efetivamente verificado.

@@ -1,8 +1,9 @@
 """Teste de integração do caminho college_classifier.run com PySpark.
 
 Este teste usa um CSV sintético temporário, criado apenas pela stdlib, e é
-explicitamente pulado quando PySpark não está instalado. Ele exercita o
-caminho real de treino/avaliação de DecisionTree, RandomForest e GBT.
+explicitamente pulado localmente quando PySpark não está instalado. O CI pode
+definir ``SPARK_CI_REQUIRE_PYSPARK=1`` para tornar a ausência uma falha.
+Ele exercita treino/avaliação de DecisionTree, RandomForest e GBT.
 """
 
 import csv
@@ -56,11 +57,25 @@ def _synthetic_rows(row_count=120):
     return rows
 
 
+_PYSPARK_AVAILABLE = importlib.util.find_spec("pyspark") is not None
+_REQUIRE_PYSPARK = (
+    os.environ.get("SPARK_CI_REQUIRE_PYSPARK", "").lower()
+    in ("1", "true", "yes")
+)
+
+
 @unittest.skipUnless(
-    importlib.util.find_spec("pyspark") is not None,
+    _PYSPARK_AVAILABLE or _REQUIRE_PYSPARK,
     "PySpark ausente; teste de integração não executado",
 )
 class CollegeClassifierRunIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        if not _PYSPARK_AVAILABLE:
+            self.fail(
+                "PySpark é obrigatório no CI (SPARK_CI_REQUIRE_PYSPARK=1), "
+                "mas não está instalado."
+            )
+
     def test_run_returns_three_models_with_auc_between_zero_and_one(self):
         fieldnames = ["School"] + list(cc.REQUIRED_COLUMNS)
         rows = _synthetic_rows()
