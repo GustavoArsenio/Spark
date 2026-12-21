@@ -1,0 +1,36 @@
+name: Tests
+
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Compile Python syntax
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-pycache
+        run: python -m py_compile college_classifier.py tests/test_college_classifier.py tests/test_college_classifier_integration.py
+
+      - name: Run unit tests
+        run: python -m unittest tests.test_college_classifier -v
+
+      - name: Run integration tests (skipped without PySpark)
+        run: python -m unittest tests.test_college_classifier_integration -v
