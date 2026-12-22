@@ -90,7 +90,7 @@ O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs
 **Observações importantes:**
 
 - **Ações fixadas por SHA:** todas as ações externas (`actions/checkout`, `actions/setup-python`, `actions/setup-java`) são referenciadas por commit SHA, não por tag mutável, com permissões mínimas (`contents: read`).
-- **Execução remota do HEAD `8483d79`:** os jobs unitários em Python 3.10 e 3.12 passaram; o job de integração falhou porque `numpy` não estava instalado. O workflow agora declara essa dependência em `requirements-ci.txt`; a correção ainda precisa ser executada no CI antes de considerar a integração validada.
+- **Execução remota do commit `4e0423c`:** os jobs unitários em Python 3.10 e 3.12 e o job de integração com Java 17/PySpark passaram no [run 51040861426](https://github.com/GustavoArsenio/Spark/actions/runs/51040861426). A integração instalou `requirements-ci.txt` e executou os testes sem pular. Isso valida esse commit no runner do GitHub; não valida os scripts e logs legados.
 
 ## Execução do Módulo Principal
 
@@ -127,5 +127,5 @@ O manifesto fixa dependências diretas, mas não usa hashes nem trava todas as d
 
 - **Scripts/logs legados:** os arquivos sem extensão (`Fisrt Streaming`, `teste`, etc.) são artefatos históricos sem shebang ou permissão de execução garantida. Não são módulos importáveis. O workflow de CI não cobre esses arquivos (apenas `college_classifier.py` e os testes em `tests/`).
 - **PySpark ausente no ambiente local:** PySpark e Java não estão instalados no ambiente padrão deste repositório. Os testes de integração e a execução do módulo principal não podem ser verificados localmente sem instalação manual.
-- **Integração remota:** a última execução observada no HEAD `8483d79` falhou pela ausência de NumPy; a correção do conjunto de dependências ainda não foi executada no GitHub Actions.
-- **Validação limitada:** a validação neste repositório restringe-se à documentação e aos testes Python locais/CI. Não há alegações de builds ou integração contínua verdes além do que foi efetivamente verificado.
+- **Integração remota:** o run 51040861426, no commit `4e0423c`, passou nos três jobs, incluindo integração com PySpark instalada. O ambiente local padrão continua sem Java/PySpark, portanto a integração não foi repetida localmente.
+- **Validação limitada:** os jobs unitários cobrem Python 3.10 e 3.12; o job de integração cobre Python 3.10 + Java 17 + PySpark. Scripts e logs legados continuam fora dessa cobertura.

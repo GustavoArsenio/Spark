@@ -42,7 +42,7 @@ Manter essa prática ao adicionar novas ações.
 
 **Limitações do CI (não alegar mais do que isso):**
 - O job de integração instala PySpark e usa `SPARK_CI_REQUIRE_PYSPARK=1`, portanto o teste de integração **deve executar** (não pode pular). Se PySpark falhar na instalação ou o teste falhar, o job inteiro falha.
-- A execução remota do workflow **ainda não foi confirmada**. Não afirmar que o CI está verde sem verificar as execuções reais no GitHub Actions.
+- A execução remota do commit `4e0423c` foi confirmada no [run 51040861426](https://github.com/GustavoArsenio/Spark/actions/runs/51040861426): unitários Python 3.10 e 3.12 e integração passaram. Limitar a alegação a esse commit e aos arquivos cobertos pelo workflow.
 - O CI cobre apenas `college_classifier.py` e os arquivos em `tests/`. Os scripts/logs legados (arquivos sem extensão) **não são cobertos** pelo workflow; não inventar cobertura desses arquivos.
 
 ## Comandos de validação
@@ -85,7 +85,7 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 ## Dependências do ambiente
 
 - **Integração:** usa `requirements-ci.txt` com NumPy e PySpark pinados. PySpark é compatível com Python 3.8+ e Java 8/11/17; o job usa Python 3.10 e Java 17. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
-- **Python:** O workflow testa Python 3.10 e 3.12 nos testes unitários e Python 3.10 no job de integração. No run observado para o HEAD `8483d79`, ambos os jobs unitários passaram, mas a integração falhou com `ModuleNotFoundError: No module named 'numpy'`; confirmar o resultado após a correção antes de registrar CI verde.
+- **Python:** O workflow testa Python 3.10 e 3.12 nos testes unitários e Python 3.10 no job de integração. No run 51040861426 do commit `4e0423c`, os jobs unitários em Python 3.10 e 3.12 e a integração passaram. A execução local equivalente continua indisponível sem Java/PySpark.
 - **Datasets:** Nenhum dataset está versionado. Os exemplos referenciam:
   - `College.csv` (dataset clássico UCI para classificação)
   - `titanic.csv` (dataset Titanic)
@@ -113,13 +113,13 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI:** há `.github/workflows/tests.yml` (push/pull_request; unitários Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O último run observado no HEAD `8483d79` falhou no job de integração pela falta de NumPy; não alegar CI verde até uma execução posterior passar.
+- **CI:** há `.github/workflows/tests.yml` (push/pull_request; unitários Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O run 51040861426 no commit `4e0423c` passou nos três jobs. A cobertura não inclui scripts/logs legados.
 - **Dependências:** não há manifesto geral (`requirements.txt`, `Pipfile` ou `pyproject.toml`); `requirements-ci.txt` é específico para a integração e fixa dependências diretas, mas não bloqueia transitivas por hash. Instalação local: `python -m pip install -r requirements-ci.txt` e Java 17.
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.
 
 ## Próximos passos sugeridos para manutenção
 
-1. Confirmar no GitHub Actions que o job de integração passa com `requirements-ci.txt` antes de documentar CI verde.
+1. Considerar travar hashes das dependências transitivas de integração para builds reprodutíveis, após validar o fluxo de atualização.
 2. Considerar migrar logs de sessão (`clustering_exemple`, etc.) para notebooks `.ipynb` ou documentação Markdown.
-3. Se PySpark for adicionado ao ambiente local, verificar que os testes de integração passam antes de commitar.
+3. Se Java/PySpark forem instalados localmente, executar também a suíte de integração antes de commitar.
