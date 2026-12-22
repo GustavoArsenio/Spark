@@ -1,12 +1,15 @@
-"""Testes unitários do college_classifier (stdlib apenas, sem PySpark).
+"""Testes unitários da lógica e CLI do college_classifier (stdlib apenas, sem PySpark).
 
-O módulo college_classifier é importável sem PySpark instalado; estes
-testes exercitam apenas as funções puras e o parser de argumentos.
+O módulo é importável sem PySpark instalado; estes testes exercitam funções
+puras, argumentos e contratos de erro/sucesso da interface CLI.
 """
 
+import io
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 # Garante que o diretório raiz do repositório esteja no path, independentemente
 # de onde o unittest discover seja executado.
@@ -106,6 +109,55 @@ class ArgumentParserTests(unittest.TestCase):
     def test_parser_rejects_unknown_option(self):
         with self.assertRaises(SystemExit):
             cc.parse_args(["--nao-existe"])
+
+
+class CliContractTests(unittest.TestCase):
+    def test_missing_csv_is_rejected_before_any_pyspark_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = os.path.join(directory, "missing.csv")
+            imported_pyspark = []
+            original_import = __import__
+
+            def import_spy(name, globals=None, locals=None, fromlist=(), level=0):
+                if name == "pyspark" or name.startswith("pyspark."):
+                    imported_pyspark.append(name)
+                return original_import(name, globals, locals, fromlist, level)
+
+            with mock.patch("builtins.__import__", side_effect=import_spy):
+                with self.assertRaises(FileNotFoundError):
+                    cc.run(csv_path)
+
+        self.assertEqual(imported_pyspark, [])
+
+    def test_main_returns_one_and_reports_missing_csv_to_stderr(self):
+        with tempfile.TemporaryDirectory() as directory:
+            csv_path = os.path.join(directory, "missing.csv")
+            captured = io.StringIO()
+            with mock.patch.object(sys, "stderr", captured):
+                result = cc.main(["--csv", csv_path])
+
+        self.assertEqual(result, 1)
+        self.assertIn("erro:", captured.getvalue())
+        self.assertIn(csv_path, captured.getvalue())
+
+    def test_main_returns_one_and_reports_schema_validation_error(self):
+        captured = io.StringIO()
+        with mock.patch.object(
+            cc, "run", side_effect=ValueError("schema inválido")
+        ) as run:
+            with mock.patch.object(sys, "stderr", captured):
+                result = cc.main(["--csv", "synthetic.csv"])
+
+        self.assertEqual(result, 1)
+        self.assertIn("schema inválido", captured.getvalue())
+        run.assert_called_once_with("synthetic.csv")
+
+    def test_main_returns_zero_when_run_succeeds(self):
+        with mock.patch.object(cc, "run", return_value={"DecisionTree": 0.9}) as run:
+            result = cc.main(["--csv", "synthetic.csv"])
+
+        self.assertEqual(result, 0)
+        run.assert_called_once_with("synthetic.csv")
 
 
 if __name__ == "__main__":
