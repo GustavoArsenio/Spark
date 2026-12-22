@@ -42,7 +42,7 @@ Manter essa prática ao adicionar novas ações.
 
 **Limitações do CI (não alegar mais do que isso):**
 - O job de integração instala PySpark e usa `SPARK_CI_REQUIRE_PYSPARK=1`, portanto o teste de integração **deve executar** (não pode pular). Se PySpark falhar na instalação ou o teste falhar, o job inteiro falha.
-- A execução remota do commit `b8690e8` foi confirmada no [run 51127597859](https://github.com/GustavoArsenio/Spark/actions/runs/51127597859): unitários Python 3.10 e 3.12 e integração passaram. O novo gate de privacidade requer confirmação no commit que o introduzir.
+- A execução remota do commit `107a382` foi confirmada no [run 51132206858](https://github.com/GustavoArsenio/Spark/actions/runs/51132206858): os 25 testes stdlib passaram em Python 3.10 e 3.12, e a integração PySpark obrigatória passou sem skip.
 - O CI executa o classificador/testes e inspeciona os quatro logs somente quanto aos identificadores ambientais definidos. Ele **não executa** a funcionalidade dos scripts/logs legados e não prova ausência geral de dados sensíveis.
 
 ## Comandos de validação
@@ -113,7 +113,7 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 25 testes stdlib em Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O run 51127597859 do commit `b8690e8` passou nos três jobs antes da inclusão do gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
+- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 25 testes stdlib em Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O run 51132206858 do commit `107a382` passou nos três jobs, incluindo o gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
 - **Dependências:** não há manifesto geral (`requirements.txt`, `Pipfile` ou `pyproject.toml`); `requirements-ci.txt` é específico para a integração e fixa dependências diretas, mas não bloqueia transitivas por hash. Instalação local: `python -m pip install -r requirements-ci.txt` e Java 17.
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.
