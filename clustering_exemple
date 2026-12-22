@@ -1,14 +1,14 @@
-gustavoarsenio@gustavoarsenio-Inspiron-5458:~/spark-2.4.2-bin-hadoop2.7/python$ on/
-gustavoarsenio@gustavoarsenio-Inspiron-5458:~/spark-2.4.2-bin-hadoop2.7/python$ python
+USER@<HOSTNAME>:~/spark-2.4.2-bin-hadoop2.7/python$ on/
+USER@<HOSTNAME>:~/spark-2.4.2-bin-hadoop2.7/python$ python
 Python 3.6.8 (default, Jan 14 2019, 11:02:34) 
 [GCC 8.0.1 20180414 (experimental) [trunk revision 259383]] on linux
 Type "help", "copyright", "credits" or "license" for more information.
 >>> import pyspark
 >>> spark = pyspark.sql.SparkSession.builder.appName('kMeans_code').getOrCreate()
-19/09/01 13:36:15 WARN Utils: Your hostname, gustavoarsenio-Inspiron-5458 resolves to a loopback address: 127.0.1.1; using 192.168.1.35 instead (on interface enp7s0)
+19/09/01 13:36:15 WARN Utils: Your hostname, <HOSTNAME> resolves to a loopback address: 127.0.1.1; using <PRIVATE_IP> instead (on interface <INTERFACE>)
 19/09/01 13:36:15 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
 WARNING: An illegal reflective access operation has occurred
-WARNING: Illegal reflective access by org.apache.spark.unsafe.Platform (file:/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/jars/spark-unsafe_2.12-2.4.2.jar) to method java.nio.Bits.unaligned()
+WARNING: Illegal reflective access by org.apache.spark.unsafe.Platform (file:/home/USER/spark-2.4.2-bin-hadoop2.7/jars/spark-unsafe_2.12-2.4.2.jar) to method java.nio.Bits.unaligned()
 WARNING: Please consider reporting this to the maintainers of org.apache.spark.unsafe.Platform
 WARNING: Use --illegal-access=warn to enable warnings of further illegal reflective access operations
 WARNING: All illegal access operations will be denied in a future release

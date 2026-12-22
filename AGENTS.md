@@ -30,7 +30,7 @@ Workflow atual, com as seguintes características:
 
 - **Gatilhos:** `push` e `pull_request`.
 - **Permissões:** `contents: read` (mínimas).
-- **Job 1 — `test` (unitários):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, e execução dos testes unitários (`python -m unittest tests.test_college_classifier -v`).
+- **Job 1 — `test` (stdlib):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, 20 testes do classificador/CLI e 5 testes do gate de privacidade dos logs.
 - **Job 2 — `integration`:** runner `ubuntu-latest`, timeout de 20 minutos, Python 3.10, Java 17 (Temurin) via `actions/setup-java` (SHA-pinned v6.3.0). Instala pins de `requirements-ci.txt` (`numpy==1.26.4`, `pyspark==3.5.9`). Define `SPARK_CI_REQUIRE_PYSPARK=1` e configura Spark com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`. Executa `python -m unittest tests.test_college_classifier_integration -v`.
 
 **Ações fixadas por SHA:** as três ações externas são referenciadas por commit SHA (não por tag mutável):
@@ -42,16 +42,16 @@ Manter essa prática ao adicionar novas ações.
 
 **Limitações do CI (não alegar mais do que isso):**
 - O job de integração instala PySpark e usa `SPARK_CI_REQUIRE_PYSPARK=1`, portanto o teste de integração **deve executar** (não pode pular). Se PySpark falhar na instalação ou o teste falhar, o job inteiro falha.
-- A execução remota do commit `4e0423c` foi confirmada no [run 51040861426](https://github.com/GustavoArsenio/Spark/actions/runs/51040861426): unitários Python 3.10 e 3.12 e integração passaram. Limitar a alegação a esse commit e aos arquivos cobertos pelo workflow.
-- O CI cobre apenas `college_classifier.py` e os arquivos em `tests/`. Os scripts/logs legados (arquivos sem extensão) **não são cobertos** pelo workflow; não inventar cobertura desses arquivos.
+- A execução remota do commit `b8690e8` foi confirmada no [run 51127597859](https://github.com/GustavoArsenio/Spark/actions/runs/51127597859): unitários Python 3.10 e 3.12 e integração passaram. O novo gate de privacidade requer confirmação no commit que o introduzir.
+- O CI executa o classificador/testes e inspeciona os quatro logs somente quanto aos identificadores ambientais definidos. Ele **não executa** a funcionalidade dos scripts/logs legados e não prova ausência geral de dados sensíveis.
 
 ## Comandos de validação
 
 ### Testes unitários (stdlib apenas, sem PySpark)
 ```bash
-python3 -m unittest tests.test_college_classifier -v
+python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
 ```
-Estes testes exercitam apenas as funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`) e o parser de argumentos. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
+São 25 testes stdlib: 20 para funções puras, parser e contratos da CLI, e 5 para os placeholders de privacidade nos logs legados. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
 
 ### Teste de integração (requer PySpark)
 ```bash
@@ -78,14 +78,14 @@ python3 college_classifier.py --csv College.csv
 
 ### Verificação de sintaxe (sem executar)
 ```bash
-PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.py tests/test_college_classifier.py tests/test_college_classifier_integration.py
+PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.py tests/test_college_classifier.py tests/test_legacy_log_privacy.py tests/test_college_classifier_integration.py
 ```
 **Nota:** `PYTHONPYCACHEPREFIX` redireciona os artefatos de compilação para `/tmp`, evitando criação de `__pycache__` no repositório. O CI faz o equivalente com `PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-pycache`.
 
 ## Dependências do ambiente
 
 - **Integração:** usa `requirements-ci.txt` com NumPy e PySpark pinados. PySpark é compatível com Python 3.8+ e Java 8/11/17; o job usa Python 3.10 e Java 17. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
-- **Python:** O workflow testa Python 3.10 e 3.12 nos testes unitários e Python 3.10 no job de integração. No run 51040861426 do commit `4e0423c`, os jobs unitários em Python 3.10 e 3.12 e a integração passaram. A execução local equivalente continua indisponível sem Java/PySpark.
+- **Python:** O workflow testa Python 3.10 e 3.12 no job stdlib e Python 3.10 no job de integração. No run 51127597859 do commit `b8690e8`, os dois jobs da matriz e a integração passaram. A execução local equivalente da integração continua indisponível sem Java/PySpark.
 - **Datasets:** Nenhum dataset está versionado. Os exemplos referenciam:
   - `College.csv` (dataset clássico UCI para classificação)
   - `titanic.csv` (dataset Titanic)
@@ -103,7 +103,7 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 3. **Não fazer alegações sem evidência:** Ao documentar ou modificar código, verificar que as afirmações são verdadeiras (ex.: não afirmar que um teste passa sem executá-lo; não assumir que PySpark está instalado sem verificar; não afirmar que o CI está verde sem verificação remota).
 
-4. **Logs de sessão contêm informações de ambiente:** Os arquivos `clustering_exemple`, `KMeansCluster`, `hack_test`, `tree_test` contêm logs de REPL com hostnames, IPs locais e caminhos de instalação do Spark. Antes de qualquer exposição pública (ex.: repositório remoto, portfólio aberto), esses valores devem ser revisados e redigidos. Não repetir nem documentar os valores específicos encontrados. Não expandir esses arquivos com mais dados sensíveis.
+4. **Logs de sessão sanitizados no estado atual:** Os arquivos `clustering_exemple`, `KMeansCluster`, `hack_test` e `tree_test` usam placeholders explícitos (`USER`, `HOSTNAME`, `PRIVATE_IP` e `INTERFACE`) no lugar de identificadores do ambiente original. Não substituir esses placeholders por valores reais nem expandir os logs com novos dados sensíveis. Revisões antigas do histórico podem conservar os valores anteriores; a sanitização atual não equivale a uma reescrita do histórico.
 
 ## Convenções de código
 
@@ -113,7 +113,7 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI:** há `.github/workflows/tests.yml` (push/pull_request; unitários Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O run 51040861426 no commit `4e0423c` passou nos três jobs. A cobertura não inclui scripts/logs legados.
+- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 25 testes stdlib em Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O run 51127597859 do commit `b8690e8` passou nos três jobs antes da inclusão do gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
 - **Dependências:** não há manifesto geral (`requirements.txt`, `Pipfile` ou `pyproject.toml`); `requirements-ci.txt` é específico para a integração e fixa dependências diretas, mas não bloqueia transitivas por hash. Instalação local: `python -m pip install -r requirements-ci.txt` e Java 17.
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.

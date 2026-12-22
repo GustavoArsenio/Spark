@@ -1,5 +1,5 @@
-gustavoarsenio@gustavoarsenio-Inspiron-5458:~/spark-2.4.2-bin-hadoop2.7/python$ on/
-gustavoarsenio@gustavoarsenio-Inspiron-5458:~/spark-2.4.2-bin-hadoop2.7/python$ pytho0n
+USER@<HOSTNAME>:~/spark-2.4.2-bin-hadoop2.7/python$ on/
+USER@<HOSTNAME>:~/spark-2.4.2-bin-hadoop2.7/python$ pytho0n
 
 Command 'pytho0n' not found, did you mean:
 
@@ -10,7 +10,7 @@ Command 'pytho0n' not found, did you mean:
 
 See 'snap info <snapname>' for additional versions.
 
-gustavoarsenio@gustavoarsenio-Inspiron-5458:~/spark-2.4.2-bin-hadoop2.7/python$ python
+USER@<HOSTNAME>:~/spark-2.4.2-bin-hadoop2.7/python$ python
 Python 3.6.8 (default, Jan 14 2019, 11:02:34) 
 [GCC 8.0.1 20180414 (experimental) [trunk revision 259383]] on linux
 Type "help", "copyright", "credits" or "license" for more information.
@@ -18,10 +18,10 @@ Type "help", "copyright", "credits" or "license" for more information.
 >>> import pyspark
 >>> from pyspark.ml.clustering import KMeans
 >>> spark = pyspark.sql.SparkSession.builder.appName('hack_test').getOrCreate()
-19/09/01 14:36:02 WARN Utils: Your hostname, gustavoarsenio-Inspiron-5458 resolves to a loopback address: 127.0.1.1; using 192.168.1.35 instead (on interface enp7s0)
+19/09/01 14:36:02 WARN Utils: Your hostname, <HOSTNAME> resolves to a loopback address: 127.0.1.1; using <PRIVATE_IP> instead (on interface <INTERFACE>)
 19/09/01 14:36:02 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
 WARNING: An illegal reflective access operation has occurred
-WARNING: Illegal reflective access by org.apache.spark.unsafe.Platform (file:/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/jars/spark-unsafe_2.12-2.4.2.jar) to method java.nio.Bits.unaligned()
+WARNING: Illegal reflective access by org.apache.spark.unsafe.Platform (file:/home/USER/spark-2.4.2-bin-hadoop2.7/jars/spark-unsafe_2.12-2.4.2.jar) to method java.nio.Bits.unaligned()
 WARNING: Please consider reporting this to the maintainers of org.apache.spark.unsafe.Platform
 WARNING: Use --illegal-access=warn to enable warnings of further illegal reflective access operations
 WARNING: All illegal access operations will be denied in a future release
@@ -71,7 +71,7 @@ SyntaxError: invalid syntax
 >>> assembler = VectorAssembler(inputCols=feat_cols,output='features')
 Traceback (most recent call last):
   File "<stdin>", line 1, in <module>
-  File "/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/python/pyspark/__init__.py", line 110, in wrapper
+  File "/home/USER/spark-2.4.2-bin-hadoop2.7/python/pyspark/__init__.py", line 110, in wrapper
     return func(self, **kwargs)
 TypeError: __init__() got an unexpected keyword argument 'output'
 >>> assembler = VectorAssembler(inputCols=feat_cols,outputCol='features')
@@ -116,13 +116,13 @@ root
 >>> model_km3.transform(cluster_final_data).select('predictions').show()
 Exception ignored in: <object repr() failed>
 Traceback (most recent call last):
-  File "/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/python/pyspark/ml/wrapper.py", line 40, in __del__
+  File "/home/USER/spark-2.4.2-bin-hadoop2.7/python/pyspark/ml/wrapper.py", line 40, in __del__
     if SparkContext._active_spark_context and self._java_obj is not None:
 AttributeError: 'VectorAssembler' object has no attribute '_java_obj'
 Traceback (most recent call last):
-  File "/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/python/pyspark/sql/utils.py", line 63, in deco
+  File "/home/USER/spark-2.4.2-bin-hadoop2.7/python/pyspark/sql/utils.py", line 63, in deco
     return f(*a, **kw)
-  File "/home/gustavoarsenio/.local/lib/python3.6/site-packages/py4j/protocol.py", line 328, in get_return_value
+  File "/home/USER/.local/lib/python3.6/site-packages/py4j/protocol.py", line 328, in get_return_value
     format(target_id, ".", name), value)
 py4j.protocol.Py4JJavaError: An error occurred while calling o199.select.
 : org.apache.spark.sql.AnalysisException: cannot resolve '`predictions`' given input columns: [WPM_Typing_Speed, Bytes Transferred, scaledFeature, Pages_Corrupted, Servers_Corrupted, features, Location, Session_Connection_Time, Kali_Trace_Used, prediction];;
@@ -188,11 +188,11 @@ During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
   File "<stdin>", line 1, in <module>
-  File "/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/python/pyspark/sql/dataframe.py", line 1320, in select
+  File "/home/USER/spark-2.4.2-bin-hadoop2.7/python/pyspark/sql/dataframe.py", line 1320, in select
     jdf = self._jdf.select(self._jcols(*cols))
-  File "/home/gustavoarsenio/.local/lib/python3.6/site-packages/py4j/java_gateway.py", line 1286, in __call__
+  File "/home/USER/.local/lib/python3.6/site-packages/py4j/java_gateway.py", line 1286, in __call__
     answer, self.gateway_client, self.target_id, self.name)
-  File "/home/gustavoarsenio/spark-2.4.2-bin-hadoop2.7/python/pyspark/sql/utils.py", line 69, in deco
+  File "/home/USER/spark-2.4.2-bin-hadoop2.7/python/pyspark/sql/utils.py", line 69, in deco
     raise AnalysisException(s.split(': ', 1)[1], stackTrace)
 pyspark.sql.utils.AnalysisException: "cannot resolve '`predictions`' given input columns: [WPM_Typing_Speed, Bytes Transferred, scaledFeature, Pages_Corrupted, Servers_Corrupted, features, Location, Session_Connection_Time, Kali_Trace_Used, prediction];;\n'Project ['predictions]\n+- Project [Session_Connection_Time#10, Bytes Transferred#11, Kali_Trace_Used#12, Servers_Corrupted#13, Pages_Corrupted#14, Location#15, WPM_Typing_Speed#16, features#54, scaledFeature#72, UDF(scaledFeature#72) AS prediction#166]\n   +- Project [Session_Connection_Time#10, Bytes Transferred#11, Kali_Trace_Used#12, Servers_Corrupted#13, Pages_Corrupted#14, Location#15, WPM_Typing_Speed#16, features#54, UDF(features#54) AS scaledFeature#72]\n      +- Project [Session_Connection_Time#10, Bytes Transferred#11, Kali_Trace_Used#12, Servers_Corrupted#13, Pages_Corrupted#14, Location#15, WPM_Typing_Speed#16, UDF(named_struct(Session_Connection_Time, Session_Connection_Time#10, Bytes Transferred, Bytes Transferred#11, Kali_Trace_Used_double_VectorAssembler_f05092dafca5, cast(Kali_Trace_Used#12 as double), Servers_Corrupted, Servers_Corrupted#13, Pages_Corrupted, Pages_Corrupted#14, WPM_Typing_Speed, WPM_Typing_Speed#16)) AS features#54]\n         +- Relation[Session_Connection_Time#10,Bytes Transferred#11,Kali_Trace_Used#12,Servers_Corrupted#13,Pages_Corrupted#14,Location#15,WPM_Typing_Speed#16] csv\n"
 >>> model_km3.transform(cluster_final_data).printSchema()

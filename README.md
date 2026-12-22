@@ -42,10 +42,10 @@ tree_test                                      # Log REPL: DecisionTree/GBT/Rand
 
 ### Testes unitários (não requerem PySpark)
 
-Exercitam apenas funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`) e o parser de argumentos. Verificam que o módulo é importável sem PySpark instalado.
+Os 20 testes do classificador exercitam funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`), parser e contratos da CLI. Outros 5 testes protegem os quatro logs legados contra a reintrodução de usuário, hostname, IP RFC1918, interface e diretório pessoal sem placeholder. Todos usam somente a biblioteca padrão e não exigem PySpark.
 
 ```bash
-python3 -m unittest tests.test_college_classifier -v
+python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
 ```
 
 ### Teste de integração (requer PySpark)
@@ -73,8 +73,8 @@ O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs
 - **Passos:**
   1. Checkout do código (`actions/checkout`, fixado por SHA).
   2. Configuração do Python da matriz (`actions/setup-python`, fixado por SHA).
-  3. Verificação de sintaxe com `py_compile` nos três arquivos Python, usando `PYTHONPYCACHEPREFIX=$RUNNER_TEMP/spark-pycache`.
-  4. Testes unitários: `python -m unittest tests.test_college_classifier -v`.
+  3. Verificação de sintaxe com `py_compile` no módulo e nos três arquivos de teste, usando `PYTHONPYCACHEPREFIX=$RUNNER_TEMP/spark-pycache`.
+  4. 25 testes stdlib: 20 do classificador/CLI e 5 do gate de privacidade dos logs.
 
 ### Job `integration` — Teste de integração com PySpark
 
@@ -90,7 +90,7 @@ O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs
 **Observações importantes:**
 
 - **Ações fixadas por SHA:** todas as ações externas (`actions/checkout`, `actions/setup-python`, `actions/setup-java`) são referenciadas por commit SHA, não por tag mutável, com permissões mínimas (`contents: read`).
-- **Execução remota do commit `4e0423c`:** os jobs unitários em Python 3.10 e 3.12 e o job de integração com Java 17/PySpark passaram no [run 51040861426](https://github.com/GustavoArsenio/Spark/actions/runs/51040861426). A integração instalou `requirements-ci.txt` e executou os testes sem pular. Isso valida esse commit no runner do GitHub; não valida os scripts e logs legados.
+- **Execução remota anterior:** os jobs unitários em Python 3.10 e 3.12 e o job de integração com Java 17/PySpark passaram no [run 51127597859](https://github.com/GustavoArsenio/Spark/actions/runs/51127597859) do commit `b8690e8`. O novo gate de privacidade ainda precisa de execução remota no commit que o introduzir. O gate verifica somente identificadores ambientais definidos; não executa a funcionalidade dos logs legados nem prova ausência geral de dados sensíveis.
 
 ## Execução do Módulo Principal
 
@@ -120,12 +120,12 @@ O manifesto fixa dependências diretas, mas não usa hashes nem trava todas as d
 ## Segurança e Privacidade
 
 - **Datasets:** os dados de entrada devem ter procedência e licença verificadas antes de uso ou compartilhamento. Não publicar PII (informações pessoalmente identificáveis).
-- **Logs versionados:** os arquivos `clustering_exemple`, `KMeansCluster`, `hack_test` e `tree_test` contêm logs de REPL com informações de ambiente (hostnames, IPs locais, caminhos de instalação). Esses valores devem ser revisados e redigidos antes de qualquer exposição pública.
+- **Logs versionados:** no estado atual, `clustering_exemple`, `KMeansCluster`, `hack_test` e `tree_test` substituem usuário, hostname, IP privado, interface e raiz de diretório pessoal por placeholders explícitos. O conteúdo didático e as versões observadas foram preservados. Revisões antigas podem conservar os valores anteriores; esta alteração não reescreve o histórico Git.
 - **Exemplos legados:** os scripts e logs antigos têm dependências e paths externos que não funcionarão em outros ambientes sem ajuste.
 
 ## Limitações Conhecidas
 
-- **Scripts/logs legados:** os arquivos sem extensão (`Fisrt Streaming`, `teste`, etc.) são artefatos históricos sem shebang ou permissão de execução garantida. Não são módulos importáveis. O workflow de CI não cobre esses arquivos (apenas `college_classifier.py` e os testes em `tests/`).
+- **Scripts/logs legados:** os arquivos sem extensão (`Fisrt Streaming`, `teste`, etc.) são artefatos históricos sem shebang ou permissão de execução garantida. Não são módulos importáveis. O workflow não executa esses exemplos; o gate stdlib apenas verifica os placeholders ambientais nos quatro logs sanitizados.
 - **PySpark ausente no ambiente local:** PySpark e Java não estão instalados no ambiente padrão deste repositório. Os testes de integração e a execução do módulo principal não podem ser verificados localmente sem instalação manual.
-- **Integração remota:** o run 51040861426, no commit `4e0423c`, passou nos três jobs, incluindo integração com PySpark instalada. O ambiente local padrão continua sem Java/PySpark, portanto a integração não foi repetida localmente.
+- **Integração remota:** o run 51127597859, no commit `b8690e8`, passou nos três jobs, incluindo integração com PySpark instalada. O ambiente local padrão continua sem Java/PySpark, portanto a integração não foi repetida localmente. O commit que introduzir o gate de privacidade precisa de uma nova confirmação remota.
 - **Validação limitada:** os jobs unitários cobrem Python 3.10 e 3.12; o job de integração cobre Python 3.10 + Java 17 + PySpark. Scripts e logs legados continuam fora dessa cobertura.
