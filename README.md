@@ -81,16 +81,16 @@ O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs
 - **Runner:** `ubuntu-latest`, timeout de 20 minutos.
 - **Python:** 3.10.
 - **Java:** 17 (Temurin) via `actions/setup-java`, fixado por SHA.
-- **PySpark:** instalado com versão fixada (`pyspark==3.5.9`).
+- **Dependências de integração:** instaladas com pins em `requirements-ci.txt` (`numpy==1.26.4`, `pyspark==3.5.9`).
 - **Compatibilidade:** PySpark 3.5.9 suporta Python 3.8+ e Java 8/11/17 ([documentação oficial](https://spark.apache.org/docs/3.5.9/api/python/getting_started/install.html)).
 - **Recursos limitados:** Spark executa com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`.
 - **Modo obrigatório:** a variável `SPARK_CI_REQUIRE_PYSPARK=1` garante que o teste falhe se PySpark não estiver instalado (sem skip).
-- **Passos:** checkout, setup-python, setup-java, verificação de versão Java, instalação do PySpark, execução do teste de integração.
+- **Passos:** checkout, setup-python, setup-java, verificação de versão Java, instalação das dependências de integração, execução do teste de integração.
 
 **Observações importantes:**
 
 - **Ações fixadas por SHA:** todas as ações externas (`actions/checkout`, `actions/setup-python`, `actions/setup-java`) são referenciadas por commit SHA, não por tag mutável, com permissões mínimas (`contents: read`).
-- **Execução remota ainda não confirmada:** o workflow foi recém-adicionado; não há confirmação de que ele já foi executado com sucesso remotamente. Não fazer alegações de build verde sem verificar as execuções reais no GitHub Actions.
+- **Execução remota do HEAD `8483d79`:** os jobs unitários em Python 3.10 e 3.12 passaram; o job de integração falhou porque `numpy` não estava instalado. O workflow agora declara essa dependência em `requirements-ci.txt`; a correção ainda precisa ser executada no CI antes de considerar a integração validada.
 
 ## Execução do Módulo Principal
 
@@ -106,15 +106,16 @@ python3 college_classifier.py --csv College.csv
 
 ## Dependências
 
-Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. O workflow de integração fixa PySpark em `3.5.9`; a instalação local também pode usar essa versão com Java 17, como no exemplo abaixo. Consulte a documentação oficial do Apache Spark antes de escolher outra combinação de versões.
+Não há `requirements.txt`, `Pipfile` ou `pyproject.toml` geral. `requirements-ci.txt` fixa as dependências usadas pela integração. Para reproduzi-la localmente, instale esse arquivo com Java 17; o conjunto também fornece NumPy requerido pelo caminho ML do PySpark.
 
-Para instalar PySpark localmente (não executado automaticamente):
+Para instalar as dependências da integração localmente (não executado automaticamente):
 
 ```bash
-pip install pyspark==3.5.9
+python -m pip install -r requirements-ci.txt
 ```
 
 A configuração adotada para o CI usa Java 17; consulte a compatibilidade oficial antes de escolher outra versão local.
+O manifesto fixa dependências diretas, mas não usa hashes nem trava todas as dependências transitivas.
 
 ## Segurança e Privacidade
 
@@ -126,5 +127,5 @@ A configuração adotada para o CI usa Java 17; consulte a compatibilidade ofici
 
 - **Scripts/logs legados:** os arquivos sem extensão (`Fisrt Streaming`, `teste`, etc.) são artefatos históricos sem shebang ou permissão de execução garantida. Não são módulos importáveis. O workflow de CI não cobre esses arquivos (apenas `college_classifier.py` e os testes em `tests/`).
 - **PySpark ausente no ambiente local:** PySpark e Java não estão instalados no ambiente padrão deste repositório. Os testes de integração e a execução do módulo principal não podem ser verificados localmente sem instalação manual.
-- **CI recém-adicionado:** existe o workflow `.github/workflows/tests.yml` (descrito na seção "CI"), mas sua execução remota ainda não foi confirmada. Não há alegações de builds verdes sem verificação real.
+- **Integração remota:** a última execução observada no HEAD `8483d79` falhou pela ausência de NumPy; a correção do conjunto de dependências ainda não foi executada no GitHub Actions.
 - **Validação limitada:** a validação neste repositório restringe-se à documentação e aos testes Python locais/CI. Não há alegações de builds ou integração contínua verdes além do que foi efetivamente verificado.

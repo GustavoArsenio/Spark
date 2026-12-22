@@ -20,18 +20,18 @@ tree_test                             # Log de sessão REPL com DecisionTree/GBT
 ```
 
 **Observações importantes:**
-- Não há `requirements.txt`, `pyproject.toml` ou qualquer arquivo de configuração de dependências. Existe um `README.md` e um workflow de CI em `.github/workflows/tests.yml`.
+- Não há `requirements.txt` geral nem `pyproject.toml`. `requirements-ci.txt` fixa as dependências usadas pela integração; existe um workflow de CI em `.github/workflows/tests.yml`.
 - Os arquivos sem extensão incluem scripts Python (`Fisrt Streaming`, `teste`) e logs de sessão REPL (`testes`, `clustering_exemple`, `KMeansCluster`, etc.), conforme verificado pelo conteúdo. Não são módulos importáveis.
 - Nenhum dataset (`.csv`) está presente no repositório; os exemplos referenciam datasets externos (`College.csv`, `titanic.csv`, `SMSSpamCollection`, `seeds_dataset.csv`).
 
 ## CI — GitHub Actions (`.github/workflows/tests.yml`)
 
-Workflow recém-adicionado, com as seguintes características exatas:
+Workflow atual, com as seguintes características:
 
 - **Gatilhos:** `push` e `pull_request`.
 - **Permissões:** `contents: read` (mínimas).
 - **Job 1 — `test` (unitários):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, e execução dos testes unitários (`python -m unittest tests.test_college_classifier -v`).
-- **Job 2 — `integration`:** runner `ubuntu-latest`, timeout de 20 minutos, Python 3.10, Java 17 (Temurin) via `actions/setup-java` (SHA-pinned v6.3.0). Instala `pyspark==3.5.9`. Define `SPARK_CI_REQUIRE_PYSPARK=1` e configura Spark com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`. Executa `python -m unittest tests.test_college_classifier_integration -v`.
+- **Job 2 — `integration`:** runner `ubuntu-latest`, timeout de 20 minutos, Python 3.10, Java 17 (Temurin) via `actions/setup-java` (SHA-pinned v6.3.0). Instala pins de `requirements-ci.txt` (`numpy==1.26.4`, `pyspark==3.5.9`). Define `SPARK_CI_REQUIRE_PYSPARK=1` e configura Spark com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`. Executa `python -m unittest tests.test_college_classifier_integration -v`.
 
 **Ações fixadas por SHA:** as três ações externas são referenciadas por commit SHA (não por tag mutável):
 - `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1)
@@ -64,9 +64,9 @@ python3 -m unittest tests.test_college_classifier_integration -v
 SPARK_CI_REQUIRE_PYSPARK=1 python3 -m unittest tests.test_college_classifier_integration -v
 ```
 
-**Instalação opcional para execução local com PySpark (não executada automaticamente):**
+**Instalação opcional para execução local de integração (não executada automaticamente):**
 ```bash
-pip install pyspark==3.5.9
+python -m pip install -r requirements-ci.txt
 ```
 A configuração adotada para o CI usa Java 17; consulte a compatibilidade oficial antes de escolher outra versão local.
 
@@ -84,8 +84,8 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Dependências do ambiente
 
-- **PySpark:** Não está instalado no ambiente local deste repositório. O job de integração do CI instala `pyspark==3.5.9` (compatível com Python 3.8+ e Java 8/11/17). Os testes de integração e a execução do módulo principal dependem dele. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
-- **Python:** O workflow está configurado para testar Python 3.10 e 3.12 nos testes unitários e Python 3.10 no job de integração. A execução remota ainda não foi confirmada; não inferir uma versão mínima suportada a partir dos logs históricos.
+- **Integração:** usa `requirements-ci.txt` com NumPy e PySpark pinados. PySpark é compatível com Python 3.8+ e Java 8/11/17; o job usa Python 3.10 e Java 17. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
+- **Python:** O workflow testa Python 3.10 e 3.12 nos testes unitários e Python 3.10 no job de integração. No run observado para o HEAD `8483d79`, ambos os jobs unitários passaram, mas a integração falhou com `ModuleNotFoundError: No module named 'numpy'`; confirmar o resultado após a correção antes de registrar CI verde.
 - **Datasets:** Nenhum dataset está versionado. Os exemplos referenciam:
   - `College.csv` (dataset clássico UCI para classificação)
   - `titanic.csv` (dataset Titanic)
@@ -113,14 +113,13 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI recém-adicionado, execução remota não confirmada:** existe `.github/workflows/tests.yml` (push/pull_request; dois jobs: unitário com matriz Python 3.10/3.12 e integração com Python 3.10 + Java 17 + PySpark 3.5.9), mas ainda não há confirmação de execução remota bem-sucedida. Não alegar CI verde.
-- **Sem gerenciamento de dependências:** Não há `requirements.txt`, `Pipfile` ou `pyproject.toml`. A instalação de PySpark é manual no ambiente local. O job de integração do CI instala PySpark explicitamente com versão fixada (`pyspark==3.5.9`).
+- **CI:** há `.github/workflows/tests.yml` (push/pull_request; unitários Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O último run observado no HEAD `8483d79` falhou no job de integração pela falta de NumPy; não alegar CI verde até uma execução posterior passar.
+- **Dependências:** não há manifesto geral (`requirements.txt`, `Pipfile` ou `pyproject.toml`); `requirements-ci.txt` é específico para a integração e fixa dependências diretas, mas não bloqueia transitivas por hash. Instalação local: `python -m pip install -r requirements-ci.txt` e Java 17.
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.
 
 ## Próximos passos sugeridos para manutenção
 
-1. Adicionar `requirements.txt` com versão mínima do PySpark (se o ambiente for padronizado).
+1. Confirmar no GitHub Actions que o job de integração passa com `requirements-ci.txt` antes de documentar CI verde.
 2. Considerar migrar logs de sessão (`clustering_exemple`, etc.) para notebooks `.ipynb` ou documentação Markdown.
-3. Confirmar a primeira execução remota do workflow `.github/workflows/tests.yml` no GitHub Actions e, só então, documentar o status real do CI.
-4. Se PySpark for adicionado ao ambiente local, verificar que os testes de integração passam antes de commitar.
+3. Se PySpark for adicionado ao ambiente local, verificar que os testes de integração passam antes de commitar.

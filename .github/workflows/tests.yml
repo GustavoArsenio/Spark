@@ -58,8 +58,8 @@ jobs:
       - name: Verify Java version
         run: java --version
 
-      - name: Install PySpark (pinned)
-        run: python -m pip install --disable-pip-version-check pyspark==3.5.9
+      - name: Install integration dependencies (pinned)
+        run: python -m pip install --disable-pip-version-check -r requirements-ci.txt
 
       - name: Run integration tests (PySpark installed, must not skip)
         env:
