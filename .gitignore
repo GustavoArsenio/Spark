@@ -1,0 +1,16 @@
+# Python bytecode and test reports
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local Python environments
+.venv/
+venv/
+
+# Notebook and Spark runtime state
+.ipynb_checkpoints/
+.sparkStaging/
+derby.log
+metastore_db/
