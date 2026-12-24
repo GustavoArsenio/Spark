@@ -1,2 +1,2 @@
-numpy==1.26.4
-pyspark==3.5.9
+# Integração Spark: mantém os pins declarados no extra [spark] de pyproject.toml.
+-e .[spark]

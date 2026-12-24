@@ -1,0 +1,8 @@
+include README.md
+include pyproject.toml
+recursive-include src/spark_portfolio *.py
+prune tests
+prune .github
+prune atividades
+global-exclude *.csv *.zip *.whl *.tar.gz *.pyc
+global-exclude clustering_exemple KMeansCluster hack_test tree_test testes

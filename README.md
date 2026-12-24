@@ -24,7 +24,11 @@ O módulo classifica colleges em **Private vs Not Private** usando PySpark ML:
 ## Estrutura do Repositório
 
 ```
-college_classifier.py                          # Módulo principal (PySpark ML)
+college_classifier.py                          # Launcher compatível na raiz
+src/spark_portfolio/college_classifier.py      # Implementação do pacote
+src/spark_portfolio/__init__.py
+pyproject.toml                                 # Metadata e extra opcional spark
+MANIFEST.in                                    # Arquivos da distribuição
 tests/
   test_college_classifier.py                   # Testes unitários (stdlib apenas)
   test_college_classifier_integration.py       # Teste de integração (requer PySpark)
@@ -38,14 +42,19 @@ hack_test                                      # Log REPL: KMeans/hackathon
 tree_test                                      # Log REPL: DecisionTree/GBT/RandomForest
 ```
 
+O launcher da raiz preserva `python3 college_classifier.py --csv College.csv`
+e funciona por caminho absoluto a partir de outro diretório. Também é possível
+usar `PYTHONPATH=src python3 -m spark_portfolio.college_classifier`; após a
+instalação, use `college-classifier --csv College.csv`.
+
 ## Testes
 
 ### Testes unitários (não requerem PySpark)
 
-Os 20 testes do classificador exercitam funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`), parser e contratos da CLI. Outros 5 testes protegem os quatro logs legados contra a reintrodução de usuário, hostname, IP RFC1918, interface e diretório pessoal sem placeholder. Todos usam somente a biblioteca padrão e não exigem PySpark.
+Os 22 testes do classificador exercitam funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`), parser e contratos dos entry points. Outros 5 testes protegem os quatro logs legados contra a reintrodução de identificadores ambientais sem placeholder. Todos usam somente a biblioteca padrão e não exigem PySpark.
 
 ```bash
-python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
+PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
 ```
 
 ### Teste de integração (requer PySpark)
@@ -64,7 +73,9 @@ SPARK_CI_REQUIRE_PYSPARK=1 python3 -m unittest tests.test_college_classifier_int
 
 ## CI (GitHub Actions)
 
-O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs:
+O repositório possui um workflow em `.github/workflows/tests.yml` com três jobs:
+
+O job `package` instala `setuptools` e `wheel` com pins e verifica wheel/sdist e a instalação isolada do console script. O helper cria staging própria, inclui um marcador sintético para confirmar que `tests/` é excluído, e aplica allowlists aos artefatos. Esse gate não executa os testes de privacidade nem a integração Spark.
 
 ### Job `test` — Testes unitários
 
@@ -74,7 +85,7 @@ O repositório possui um workflow em `.github/workflows/tests.yml` com dois jobs
   1. Checkout do código (`actions/checkout`, fixado por SHA).
   2. Configuração do Python da matriz (`actions/setup-python`, fixado por SHA).
   3. Verificação de sintaxe com `py_compile` no módulo e nos três arquivos de teste, usando `PYTHONPYCACHEPREFIX=$RUNNER_TEMP/spark-pycache`.
-  4. 25 testes stdlib: 20 do classificador/CLI e 5 do gate de privacidade dos logs.
+  4. 27 testes stdlib: 22 do classificador/entry points e 5 do gate de privacidade dos logs.
 
 ### Job `integration` — Teste de integração com PySpark
 
@@ -106,16 +117,15 @@ python3 college_classifier.py --csv College.csv
 
 ## Dependências
 
-Não há `requirements.txt`, `Pipfile` ou `pyproject.toml` geral. `requirements-ci.txt` fixa as dependências usadas pela integração. Para reproduzi-la localmente, instale esse arquivo com Java 17; o conjunto também fornece NumPy requerido pelo caminho ML do PySpark.
+O pacote base requer Python 3.10 ou superior e não importa PySpark no import ou em `--help`. Para habilitar o pipeline, instale o extra opcional `spark`, com `numpy==1.26.4` e `pyspark==3.5.9`:
 
 Para instalar as dependências da integração localmente (não executado automaticamente):
 
 ```bash
-python -m pip install -r requirements-ci.txt
+python -m pip install '.[spark]'
 ```
 
-A configuração adotada para o CI usa Java 17; consulte a compatibilidade oficial antes de escolher outra versão local.
-O manifesto fixa dependências diretas, mas não usa hashes nem trava todas as dependências transitivas.
+`requirements-ci.txt` referencia o mesmo extra e é usado pelo CI. A integração requer também Java; o CI configura Java 17. A integração PySpark local está **NOT VERIFIED**. O manifesto fixa dependências diretas, sem hashes para dependências transitivas.
 
 ## Segurança e Privacidade
 

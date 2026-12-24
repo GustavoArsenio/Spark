@@ -8,6 +8,25 @@ permissions:
   contents: read
 
 jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.10
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.10'
+      - name: Install pinned packaging backend tools
+        run: python -m pip install --disable-pip-version-check setuptools==79.0.1 wheel==0.45.1
+      - name: Verify distribution artifacts and installed entry point
+        env:
+          TMPDIR: ${{ runner.temp }}
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-package-pycache
+        run: python tests/verify_distribution.py
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -27,10 +46,10 @@ jobs:
       - name: Compile Python syntax
         env:
           PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-pycache
-        run: python -m py_compile college_classifier.py tests/test_college_classifier.py tests/test_legacy_log_privacy.py tests/test_college_classifier_integration.py
+        run: python -m py_compile college_classifier.py src/spark_portfolio/__init__.py src/spark_portfolio/college_classifier.py tests/test_college_classifier.py tests/test_legacy_log_privacy.py tests/test_college_classifier_integration.py
 
       - name: Run unit tests
-        run: python -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
+        run: PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
 
   integration:
     runs-on: ubuntu-latest

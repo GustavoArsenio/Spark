@@ -6,6 +6,7 @@ puras, argumentos e contratos de erro/sucesso da interface CLI.
 
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,11 +14,13 @@ from unittest import mock
 
 # Garante que o diretório raiz do repositório esteja no path, independentemente
 # de onde o unittest discover seja executado.
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
+_SRC_ROOT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"
+)
+if _SRC_ROOT not in sys.path:
+    sys.path.insert(0, _SRC_ROOT)
 
-import college_classifier as cc
+from spark_portfolio import college_classifier as cc
 
 
 class ImportWithoutPySparkTests(unittest.TestCase):
@@ -112,6 +115,30 @@ class ArgumentParserTests(unittest.TestCase):
 
 
 class CliContractTests(unittest.TestCase):
+    def test_module_entry_point_help_and_invalid_arguments(self):
+        env = dict(os.environ, PYTHONPATH=_SRC_ROOT, PYTHONDONTWRITEBYTECODE="1")
+        help_result = subprocess.run(
+            [sys.executable, "-m", "spark_portfolio.college_classifier", "--help"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(help_result.returncode, 0)
+        self.assertIn("--csv", help_result.stdout)
+        invalid_result = subprocess.run(
+            [sys.executable, "-m", "spark_portfolio.college_classifier", "--bad"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(invalid_result.returncode, 2)
+
+    def test_root_launcher_help_from_another_working_directory(self):
+        launcher = os.path.join(os.path.dirname(_SRC_ROOT), "college_classifier.py")
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        result = subprocess.run(
+            [sys.executable, launcher, "--help"], cwd=tempfile.gettempdir(),
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--csv", result.stdout)
+
     def test_missing_csv_is_rejected_before_any_pyspark_import(self):
         with tempfile.TemporaryDirectory() as directory:
             csv_path = os.path.join(directory, "missing.csv")

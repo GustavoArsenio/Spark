@@ -5,7 +5,10 @@ Repositório de portfólio com exemplos didáticos de Apache Spark (PySpark) e u
 ## Estrutura do repositório
 
 ```
-college_classifier.py                 # Módulo principal: classificação Private vs Not Private com PySpark ML
+college_classifier.py                 # Launcher de compatibilidade
+src/spark_portfolio/                  # Pacote mantido e implementação do classificador
+pyproject.toml                        # Metadata, extra spark e console script
+MANIFEST.in                           # Manifesto explícito da distribuição
 tests/
   test_college_classifier.py          # Testes unitários (stdlib apenas, sem PySpark)
   test_college_classifier_integration.py  # Teste de integração (pula se PySpark ausente e sem SPARK_CI_REQUIRE_PYSPARK=1)
@@ -20,17 +23,22 @@ tree_test                             # Log de sessão REPL com DecisionTree/GBT
 ```
 
 **Observações importantes:**
-- Não há `requirements.txt` geral nem `pyproject.toml`. `requirements-ci.txt` fixa as dependências usadas pela integração; existe um workflow de CI em `.github/workflows/tests.yml`.
+- A implementação mantida reside em `src/spark_portfolio/`. Preserve o launcher `college_classifier.py`, que resolve `src` relativo ao próprio arquivo e suporta execução a partir de outro cwd.
+- Os entry points suportados são `python3 college_classifier.py`, `PYTHONPATH=src python3 -m spark_portfolio.college_classifier` e, após instalação, `college-classifier`.
+- Metadata e distribuição são declarados em `pyproject.toml`; somente o pacote `spark_portfolio` deve ser incluído. `requirements-ci.txt` referencia o extra opcional `[spark]` definido no metadata.
 - Os arquivos sem extensão incluem scripts Python (`Fisrt Streaming`, `teste`) e logs de sessão REPL (`testes`, `clustering_exemple`, `KMeansCluster`, etc.), conforme verificado pelo conteúdo. Não são módulos importáveis.
 - Nenhum dataset (`.csv`) está presente no repositório; os exemplos referenciam datasets externos (`College.csv`, `titanic.csv`, `SMSSpamCollection`, `seeds_dataset.csv`).
 
 ## CI — GitHub Actions (`.github/workflows/tests.yml`)
 
+O job isolado `package` usa Python 3.10, instala `setuptools==79.0.1` e `wheel==0.45.1` e chama `tests/verify_distribution.py`. O helper valida allowlists para wheel/sdist, extração segura de sdist e funcionamento do console script instalado sem PySpark. Mantê-lo sem leitura de datasets, logs ou scanner. Os cinco testes de privacidade existentes continuam no job `test`.
+
 Workflow atual, com as seguintes características:
 
 - **Gatilhos:** `push` e `pull_request`.
 - **Permissões:** `contents: read` (mínimas).
-- **Job 1 — `test` (stdlib):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, 20 testes do classificador/CLI e 5 testes do gate de privacidade dos logs.
+- **Job `package`:** Python 3.10, `setuptools==79.0.1` e `wheel==0.45.1`; verifica wheel, sdist, reconstrução e instalação isolada fora do checkout.
+- **Job 1 — `test` (stdlib):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, 22 testes do classificador/entry points e 5 testes do gate de privacidade dos logs.
 - **Job 2 — `integration`:** runner `ubuntu-latest`, timeout de 20 minutos, Python 3.10, Java 17 (Temurin) via `actions/setup-java` (SHA-pinned v6.3.0). Instala pins de `requirements-ci.txt` (`numpy==1.26.4`, `pyspark==3.5.9`). Define `SPARK_CI_REQUIRE_PYSPARK=1` e configura Spark com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`. Executa `python -m unittest tests.test_college_classifier_integration -v`.
 
 **Ações fixadas por SHA:** as três ações externas são referenciadas por commit SHA (não por tag mutável):
@@ -49,9 +57,9 @@ Manter essa prática ao adicionar novas ações.
 
 ### Testes unitários (stdlib apenas, sem PySpark)
 ```bash
-python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
+PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
 ```
-São 25 testes stdlib: 20 para funções puras, parser e contratos da CLI, e 5 para os placeholders de privacidade nos logs legados. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
+São 27 testes stdlib: 22 para funções puras, parser e contratos dos entry points, e 5 para os placeholders de privacidade nos logs legados. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
 
 ### Teste de integração (requer PySpark)
 ```bash
@@ -78,13 +86,14 @@ python3 college_classifier.py --csv College.csv
 
 ### Verificação de sintaxe (sem executar)
 ```bash
-PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.py tests/test_college_classifier.py tests/test_legacy_log_privacy.py tests/test_college_classifier_integration.py
+PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.py src/spark_portfolio/__init__.py src/spark_portfolio/college_classifier.py tests/test_college_classifier.py tests/test_legacy_log_privacy.py tests/test_college_classifier_integration.py
 ```
 **Nota:** `PYTHONPYCACHEPREFIX` redireciona os artefatos de compilação para `/tmp`, evitando criação de `__pycache__` no repositório. O CI faz o equivalente com `PYTHONPYCACHEPREFIX: ${{ runner.temp }}/spark-pycache`.
 
 ## Dependências do ambiente
 
-- **Integração:** usa `requirements-ci.txt` com NumPy e PySpark pinados. PySpark é compatível com Python 3.8+ e Java 8/11/17; o job usa Python 3.10 e Java 17. O teste unitário `test_module_imports_without_pyspark` verifica explicitamente que o módulo é importável sem PySpark.
+- **Pacote base:** Python >=3.10; import e ajuda da CLI não requerem PySpark.
+- **Integração:** o extra `spark` fixa `numpy==1.26.4` e `pyspark==3.5.9`; `requirements-ci.txt` aponta para esse extra. O CI usa Python 3.10 e Java 17. A integração PySpark local está **NOT VERIFIED** quando não houver execução comprovada.
 - **Python:** O workflow testa Python 3.10 e 3.12 no job stdlib e Python 3.10 no job de integração. No run 51127597859 do commit `b8690e8`, os dois jobs da matriz e a integração passaram. A execução local equivalente da integração continua indisponível sem Java/PySpark.
 - **Datasets:** Nenhum dataset está versionado. Os exemplos referenciam:
   - `College.csv` (dataset clássico UCI para classificação)
@@ -113,8 +122,8 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 25 testes stdlib em Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências em `requirements-ci.txt`). O run 51132206858 do commit `107a382` passou nos três jobs, incluindo o gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
-- **Dependências:** não há manifesto geral (`requirements.txt`, `Pipfile` ou `pyproject.toml`); `requirements-ci.txt` é específico para a integração e fixa dependências diretas, mas não bloqueia transitivas por hash. Instalação local: `python -m pip install -r requirements-ci.txt` e Java 17.
+- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 27 testes stdlib em Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências do extra `spark`). O run 51132206858 do commit `107a382` passou nos três jobs, incluindo o gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
+- **Dependências:** o pacote base declara Python >=3.10 em `pyproject.toml`; o extra opcional `spark` fixa NumPy e PySpark diretos, enquanto `requirements-ci.txt` referencia esse extra. Dependências transitivas não estão bloqueadas por hash. Instalação do pipeline: `python -m pip install '.[spark]'` e Java 17.
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.
 

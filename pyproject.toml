@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spark-college-classifier"
+version = "1.0.0"
+description = "Didactic college classifier using PySpark ML"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+spark = ["numpy==1.26.4", "pyspark==3.5.9"]
+
+[project.scripts]
+college-classifier = "spark_portfolio.college_classifier:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["spark_portfolio"]
