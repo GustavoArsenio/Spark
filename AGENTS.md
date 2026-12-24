@@ -38,7 +38,7 @@ Workflow atual, com as seguintes características:
 - **Gatilhos:** `push` e `pull_request`.
 - **Permissões:** `contents: read` (mínimas).
 - **Job `package`:** Python 3.10, `setuptools==79.0.1` e `wheel==0.45.1`; verifica wheel, sdist, reconstrução e instalação isolada fora do checkout.
-- **Job 1 — `test` (stdlib):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, 22 testes do classificador/entry points e 5 testes do gate de privacidade dos logs.
+- **Job 1 — `test` (stdlib):** runner `ubuntu-latest`, matriz de Python `['3.10', '3.12']`. Passos: checkout (SHA-pinned v7.0.1), setup-python (SHA-pinned v7.1.0), `py_compile` com cache em `$RUNNER_TEMP/spark-pycache`, 23 testes do classificador/entry points e 5 testes do gate de privacidade dos logs.
 - **Job 2 — `integration`:** runner `ubuntu-latest`, timeout de 20 minutos, Python 3.10, Java 17 (Temurin) via `actions/setup-java` (SHA-pinned v6.3.0). Instala pins de `requirements-ci.txt` (`numpy==1.26.4`, `pyspark==3.5.9`). Define `SPARK_CI_REQUIRE_PYSPARK=1` e configura Spark com `local[2]`, 2 shuffle partitions, UI desligada e bind/IP `127.0.0.1`. Executa `python -m unittest tests.test_college_classifier_integration -v`.
 
 **Ações fixadas por SHA:** as três ações externas são referenciadas por commit SHA (não por tag mutável):
@@ -59,7 +59,7 @@ Manter essa prática ao adicionar novas ações.
 ```bash
 PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
 ```
-São 27 testes stdlib: 22 para funções puras, parser e contratos dos entry points, e 5 para os placeholders de privacidade nos logs legados. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
+São 28 testes stdlib: 23 para funções puras, parser, compatibilidade de importação e contratos dos entry points, e 5 para os placeholders de privacidade nos logs legados. **Não requerem PySpark instalado.** São os mesmos executados no job `test` do CI.
 
 ### Teste de integração (requer PySpark)
 ```bash
@@ -122,7 +122,7 @@ PYTHONPYCACHEPREFIX=/tmp/spark-pycache python3 -m py_compile college_classifier.
 
 ## Limitações conhecidas
 
-- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 27 testes stdlib em Python 3.10/3.12 e integração Python 3.10 + Java 17 + dependências do extra `spark`). O run 51132206858 do commit `107a382` passou nos três jobs, incluindo o gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
+- **CI:** há `.github/workflows/tests.yml` (push/pull_request; 28 testes stdlib em Python 3.10/3.12, gate de distribuição e integração Python 3.10 + Java 17 + dependências do extra `spark`). O run 51132206858 do commit `107a382` passou nos três jobs da época, incluindo o gate de privacidade. Os logs legados são inspecionados somente quanto aos placeholders definidos; sua funcionalidade não é executada.
 - **Dependências:** o pacote base declara Python >=3.10 em `pyproject.toml`; o extra opcional `spark` fixa NumPy e PySpark diretos, enquanto `requirements-ci.txt` referencia esse extra. Dependências transitivas não estão bloqueadas por hash. Instalação do pipeline: `python -m pip install '.[spark]'` e Java 17.
 - **Arquivos sem extensão:** Os arquivos `Fisrt Streaming` e `teste` são scripts Python; `testes`, `clustering_exemple`, `KMeansCluster`, etc. são logs de sessão REPL. Nenhum possui shebang ou permissão de execução garantida; executar diretamente depende do tipo de conteúdo. Não tentar importá-los como módulos. Não são cobertos pelo CI.
 - **Datasets ausentes:** Qualquer execução que dependa de CSVs externos falhará até que os datasets sejam fornecidos manualmente.

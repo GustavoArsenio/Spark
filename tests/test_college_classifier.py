@@ -30,6 +30,23 @@ class ImportWithoutPySparkTests(unittest.TestCase):
         self.assertTrue(hasattr(cc, "run"))
         self.assertTrue(hasattr(cc, "main"))
 
+    def test_root_module_preserves_imported_classifier_api(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import college_classifier as cc; "
+                "from college_classifier import REQUIRED_COLUMNS; "
+                "assert REQUIRED_COLUMNS == cc.REQUIRED_COLUMNS; "
+                "assert callable(cc.run); assert callable(cc.main)",
+            ],
+            cwd=os.path.dirname(_SRC_ROOT),
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 class FeatureColumnsTests(unittest.TestCase):
     def test_excludes_school_and_private(self):

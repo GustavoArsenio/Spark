@@ -51,7 +51,7 @@ instalação, use `college-classifier --csv College.csv`.
 
 ### Testes unitários (não requerem PySpark)
 
-Os 22 testes do classificador exercitam funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`), parser e contratos dos entry points. Outros 5 testes protegem os quatro logs legados contra a reintrodução de identificadores ambientais sem placeholder. Todos usam somente a biblioteca padrão e não exigem PySpark.
+Os 23 testes do classificador exercitam funções puras (`feature_columns`, `find_missing_required_columns`, `validate_columns`), parser, compatibilidade de importação e contratos dos entry points. Outros 5 testes protegem os quatro logs legados contra a reintrodução de identificadores ambientais sem placeholder. Todos usam somente a biblioteca padrão e não exigem PySpark.
 
 ```bash
 PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_college_classifier tests.test_legacy_log_privacy -v
@@ -85,7 +85,7 @@ O job `package` instala `setuptools` e `wheel` com pins e verifica wheel/sdist e
   1. Checkout do código (`actions/checkout`, fixado por SHA).
   2. Configuração do Python da matriz (`actions/setup-python`, fixado por SHA).
   3. Verificação de sintaxe com `py_compile` no módulo e nos três arquivos de teste, usando `PYTHONPYCACHEPREFIX=$RUNNER_TEMP/spark-pycache`.
-  4. 27 testes stdlib: 22 do classificador/entry points e 5 do gate de privacidade dos logs.
+  4. 28 testes stdlib: 23 do classificador/entry points e 5 do gate de privacidade dos logs.
 
 ### Job `integration` — Teste de integração com PySpark
 
