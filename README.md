@@ -101,7 +101,8 @@ O job `package` instala `setuptools` e `wheel` com pins e verifica wheel/sdist e
 **Observações importantes:**
 
 - **Ações fixadas por SHA:** todas as ações externas (`actions/checkout`, `actions/setup-python`, `actions/setup-java`) são referenciadas por commit SHA, não por tag mutável, com permissões mínimas (`contents: read`).
-- **Execução remota atual:** os três jobs passaram no [run 51132567747](https://github.com/GustavoArsenio/Spark/actions/runs/51132567747), associado ao commit `1e16d0b5234ffd2b84c87d73e8a843d9503904e`: Python 3.10, Python 3.12 e integração Java 17/PySpark. O gate verifica somente identificadores ambientais definidos; não executa a funcionalidade dos logs legados nem prova ausência geral de dados sensíveis.
+- **Execução remota mais recente documentada:** os jobs `package`, `test (3.10)`, `test (3.12)` e `integration` passaram no [run 51623690063](https://github.com/GustavoArsenio/Spark/actions/runs/51623690063), conforme o relatório de validação da atividade A02.
+- **Referência histórica:** os três jobs também passaram no [run 51132567747](https://github.com/GustavoArsenio/Spark/actions/runs/51132567747), associado ao commit `1e16d0b5234ffd2b84c87d73e8a843d9503904e`. O gate verifica somente identificadores ambientais definidos; não executa a funcionalidade dos logs legados nem prova ausência geral de dados sensíveis.
 
 ## Execução do Módulo Principal
 
@@ -137,5 +138,5 @@ python -m pip install '.[spark]'
 
 - **Scripts/logs legados:** os arquivos sem extensão (`Fisrt Streaming`, `teste`, etc.) são artefatos históricos sem shebang ou permissão de execução garantida. Não são módulos importáveis. O workflow não executa esses exemplos; o gate stdlib apenas verifica os placeholders ambientais nos quatro logs sanitizados.
 - **PySpark ausente no ambiente local:** PySpark e Java não estão instalados no ambiente padrão deste repositório. Os testes de integração e a execução do módulo principal não podem ser verificados localmente sem instalação manual.
-- **Integração remota:** o run 51132567747 no commit `1e16d0b5234ffd2b84c87d73e8a843d9503904e` passou nos três jobs, incluindo a integração com PySpark instalada. O ambiente local padrão continua sem Java/PySpark, portanto a integração não foi repetida localmente.
+- **Integração remota histórica:** o run 51132567747 no commit `1e16d0b5234ffd2b84c87d73e8a843d9503904e` passou nos três jobs, incluindo a integração com PySpark instalada. O ambiente local padrão continua sem Java/PySpark, portanto a integração não foi repetida localmente.
 - **Validação limitada:** os jobs unitários cobrem Python 3.10 e 3.12; o job de integração cobre Python 3.10 + Java 17 + PySpark. Scripts e logs legados continuam fora dessa cobertura.
